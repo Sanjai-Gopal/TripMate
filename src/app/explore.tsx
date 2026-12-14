@@ -1,126 +1,220 @@
-import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ExternalLink } from '@/components/external-link';
+import { PlaceCard } from '@/components/places/PlaceCard';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import {
+  filterPlaces,
+  MOCK_PLACES,
+  PLACE_CATEGORIES,
+  type PlaceCategory,
+} from '@/features/places/mockPlaces';
 import { useTheme } from '@/hooks/use-theme';
 
-export default function TabTwoScreen() {
+export default function ExploreScreen() {
   const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
-  };
   const theme = useTheme();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<PlaceCategory>('All');
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [isLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const filteredPlaces = useMemo(
+    () => filterPlaces(MOCK_PLACES, searchQuery, selectedCategory),
+    [searchQuery, selectedCategory]
+  );
+
+  const selectedPlace = useMemo(
+    () => MOCK_PLACES.find((place) => place.id === selectedPlaceId) ?? null,
+    [selectedPlaceId]
+  );
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('All');
+    setError(null);
+  };
+
+  const handlePlacePress = (placeId: string) => {
+    setSelectedPlaceId(placeId);
+  };
 
   const contentPlatformStyle = Platform.select({
     android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
+      paddingTop: safeAreaInsets.top + Spacing.three,
+      paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.four,
+    },
+    ios: {
+      paddingTop: safeAreaInsets.top + Spacing.three,
+      paddingBottom: safeAreaInsets.bottom + BottomTabInset + Spacing.four,
     },
     web: {
       paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
+      paddingBottom: Spacing.five,
     },
   });
 
   return (
     <ScrollView
       style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
       contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <ThemedText type="subtitle">Explore Places</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Discover nearby hotels, restaurants, cafes, parks, and landmarks.
           </ThemedText>
+        </View>
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
-              </ThemedView>
-            </Pressable>
-          </ExternalLink>
-        </ThemedView>
-
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
+        <ThemedView
+          type="backgroundElement"
+          style={[styles.searchBar, { borderColor: theme.backgroundSelected }]}>
+          <SymbolView
+            name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+            tintColor={theme.textSecondary}
+            size={18}
+          />
+          <TextInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search places..."
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="Search places"
+            style={[styles.searchInput, { color: theme.text }]}
+          />
+          {searchQuery.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => setSearchQuery('')}
+              style={styles.clearButton}>
+              <SymbolView
+                name={{ ios: 'xmark.circle.fill', android: 'close', web: 'close' }}
+                tintColor={theme.textSecondary}
+                size={18}
               />
-            </ThemedView>
-          </Collapsible>
-
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
-
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
+            </Pressable>
+          )}
         </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsRow}>
+          {PLACE_CATEGORIES.map((category) => {
+            const isActive = selectedCategory === category;
+            return (
+              <Pressable
+                key={category}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isActive }}
+                onPress={() => setSelectedCategory(category)}
+                style={({ pressed }) => [
+                  styles.chip,
+                  {
+                    backgroundColor: isActive ? theme.text : theme.backgroundElement,
+                    borderColor: isActive ? theme.text : theme.backgroundSelected,
+                  },
+                  pressed && styles.pressed,
+                ]}>
+                <ThemedText
+                  type="smallBold"
+                  style={{
+                    color: isActive ? theme.background : theme.text,
+                    fontSize: 13,
+                  }}>
+                  {category}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {selectedPlace && (
+          <ThemedView
+            type="backgroundElement"
+            style={[styles.selectionBanner, { borderColor: selectedPlace.accentColor }]}>
+            <View style={styles.selectionInfo}>
+              <ThemedText type="smallBold">{selectedPlace.name}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Ready for Place Details ({selectedPlace.id})
+              </ThemedText>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSelectedPlaceId(null)}
+              style={styles.dismissButton}>
+              <ThemedText type="linkPrimary">Dismiss</ThemedText>
+            </Pressable>
+          </ThemedView>
+        )}
+
+        {isLoading ? (
+          <ThemedView type="backgroundElement" style={styles.stateBox}>
+            <ActivityIndicator size="small" color={theme.text} />
+            <ThemedText type="small" themeColor="textSecondary">
+              Loading places...
+            </ThemedText>
+          </ThemedView>
+        ) : error ? (
+          <ThemedView type="backgroundElement" style={styles.stateBox}>
+            <ThemedText type="smallBold">Unable to load places</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+              {error}
+            </ThemedText>
+            <Pressable onPress={handleResetFilters} style={styles.retryButton}>
+              <ThemedText type="linkPrimary">Try again</ThemedText>
+            </Pressable>
+          </ThemedView>
+        ) : filteredPlaces.length === 0 ? (
+          <ThemedView type="backgroundElement" style={styles.stateBox}>
+            <SymbolView
+              name={{ ios: 'magnifyingglass', android: 'search_off', web: 'search_off' }}
+              tintColor={theme.textSecondary}
+              size={28}
+            />
+            <ThemedText type="smallBold">No places found</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+              No places matched your current search or selected category.
+            </ThemedText>
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleResetFilters}
+              style={styles.retryButton}>
+              <ThemedText type="linkPrimary">Reset filters</ThemedText>
+            </Pressable>
+          </ThemedView>
+        ) : (
+          <View style={styles.list}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Showing {filteredPlaces.length}{' '}
+              {filteredPlaces.length === 1 ? 'place' : 'places'}
+            </ThemedText>
+            {filteredPlaces.map((place) => (
+              <PlaceCard
+                key={place.id}
+                place={place}
+                isSelected={place.id === selectedPlaceId}
+                onPress={handlePlacePress}
+              />
+            ))}
+          </View>
+        )}
+      </View>
     </ScrollView>
   );
 }
@@ -130,51 +224,80 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.three,
   },
   container: {
+    width: '100%',
     maxWidth: MaxContentWidth,
-    flexGrow: 1,
-  },
-  titleContainer: {
     gap: Spacing.three,
+  },
+  header: {
+    gap: Spacing.one,
+  },
+  searchBar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    paddingVertical: Spacing.one,
+  },
+  clearButton: {
+    padding: Spacing.one,
+  },
+  chipsRow: {
+    gap: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  chip: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.four,
+    borderWidth: 1,
+  },
+  pressed: {
+    opacity: 0.75,
+  },
+  selectionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+  },
+  selectionInfo: {
+    flex: 1,
+    gap: Spacing.half,
+  },
+  dismissButton: {
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  stateBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+    padding: Spacing.five,
+    borderRadius: Spacing.three,
   },
   centerText: {
     textAlign: 'center',
   },
-  pressed: {
-    opacity: 0.7,
+  retryButton: {
+    marginTop: Spacing.one,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
   },
-  linkButton: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    justifyContent: 'center',
-    gap: Spacing.one,
-    alignItems: 'center',
-  },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-  },
-  collapsibleContent: {
-    alignItems: 'center',
-  },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
-  },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
+  list: {
+    gap: Spacing.three,
   },
 });
