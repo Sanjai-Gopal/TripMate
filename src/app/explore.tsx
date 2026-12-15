@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { type Href, useRouter } from "expo-router";
 import {
   useEffect,
   useMemo,
@@ -107,6 +108,7 @@ export default function ExploreScreen() {
   const { width } = useWindowDimensions();
   const { colorMode, toggleColorMode } = useThemeMode();
   const colors = theme[colorMode];
+  const router = useRouter();
   const [category, setCategory] = useState<Category>("All");
   const [hoveredCategory, setHoveredCategory] = useState<Category | null>(null);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -420,7 +422,9 @@ export default function ExploreScreen() {
                 index={index}
                 colors={colors}
                 width={cardWidth}
-                onOpen={setSelectedId}
+                onOpen={(id) =>
+                  router.push(`/place/${encodeURIComponent(id)}` as Href)
+                }
               />
             ))}
           </View>
